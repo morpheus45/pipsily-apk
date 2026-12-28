@@ -1,0 +1,23 @@
+# Une branche depot/<version> arrive avec ses fichiers : on en fait une release,
+# puis la branche est supprimée.
+name: Publier une version
+on:
+  push:
+    branches: ['depot/**']
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCHE: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="${BRANCHE#depot/}"
+          case "$tag" in v[0-9]*) dernier=true ;; *) dernier=false ;; esac
+          gh release view "$tag" > /dev/null 2>&1 \
+            || gh release create "$tag" fichiers/* --target main --title "$(cat titre.txt)" --notes "" --latest="$dernier"
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCHE"
